@@ -1,12 +1,12 @@
-import { LOGO_BAR, LOGO_CIRCLES, LOGO_ROTATION } from './logoMark';
+import { LOGO_BAR, LOGO_PLATES, LOGO_ROTATION } from './logoMark';
 
 interface Props {
   size?: number;
   className?: string;
 }
 
-/** Two circles and a short bar, rotated like the previous dumbbell.
- *  Uses `currentColor` so it follows the theme and the accent in the chrome. */
+/** Chunky dumbbell silhouette, rotated like the previous mark.
+ *  Uses `currentColor` so the chrome can place it on the lime tile. */
 export default function AppLogo({ size = 18, className }: Props) {
   return (
     <svg
@@ -19,9 +19,10 @@ export default function AppLogo({ size = 18, className }: Props) {
       aria-hidden="true"
     >
       <g transform={LOGO_ROTATION}>
-        <circle cx={LOGO_CIRCLES[0].cx} cy={LOGO_CIRCLES[0].cy} r={LOGO_CIRCLES[0].r} />
         <rect x={LOGO_BAR.x} y={LOGO_BAR.y} width={LOGO_BAR.width} height={LOGO_BAR.height} rx={LOGO_BAR.rx} />
-        <circle cx={LOGO_CIRCLES[1].cx} cy={LOGO_CIRCLES[1].cy} r={LOGO_CIRCLES[1].r} />
+        {LOGO_PLATES.map((plate) => (
+          <rect key={plate.x} x={plate.x} y={plate.y} width={plate.width} height={plate.height} rx={plate.rx} />
+        ))}
       </g>
     </svg>
   );
