@@ -4,6 +4,7 @@ import { getStatus, onStatusChange } from '../lib/sqlite';
 import { getWeeklyStreak } from '../lib/queries';
 import { useT } from '../hooks/useT';
 import { NAV_ITEMS, type NavKey } from './navItems';
+import AppLogo from './AppLogo';
 
 interface Props {
   active: NavKey | 'profile' | 'settings';
@@ -77,13 +78,7 @@ export default function SideNav({ active }: Props) {
       <div className={`flex shrink-0 items-center border-b border-border py-4 ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
         <a href="/" className="flex items-center gap-2 font-semibold tracking-tight" title={collapsed ? 'gymlog' : undefined}>
           <span className="btn-accent accent-glow grid h-8 w-8 place-items-center rounded-lg">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14.4 14.4 9.6 9.6" />
-                <path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z" />
-                <path d="m21.5 21.5-1.4-1.4" />
-                <path d="M3.9 3.9 2.5 2.5" />
-                <path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z" />
-            </svg>
+            <AppLogo size={18} />
           </span>
           {!collapsed && <span>gymlog</span>}
         </a>
