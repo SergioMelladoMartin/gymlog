@@ -10,73 +10,49 @@ import {
 
 type Metric = 'sets' | 'volume';
 
-/** Flat front/back figure. Limb positions match on both sides so the pair reads as one person. */
-const FRONT: Record<MuscleRegion, string[]> = {
-  shoulders: [
-    'M90 68C78 64 58 66 46 82C40 92 44 108 56 112L72 104C80 98 88 88 92 76Z',
-    'M110 68C122 64 142 66 154 82C160 92 156 108 144 112L128 104C120 98 112 88 108 76Z',
-  ],
-  chest: [
-    'M72 96C72 86 84 78 100 78C116 78 128 86 128 96L132 130C132 150 118 162 100 164C82 162 68 150 68 130Z',
-  ],
-  biceps: [
-    'M48 108C36 116 30 136 32 160C34 172 48 174 54 164L62 132C60 116 56 106 48 108Z',
-    'M152 108C164 116 170 136 168 160C166 172 152 174 146 164L138 132C140 116 144 106 152 108Z',
-  ],
-  forearms: [
-    'M34 166C26 184 26 210 32 232C36 242 50 240 54 228L60 176C52 166 42 164 34 166Z',
-    'M166 166C174 184 174 210 168 232C164 242 150 240 146 228L140 176C148 166 158 164 166 166Z',
-  ],
-  core: [
-    'M78 162H122C126 164 128 178 124 202L118 230C112 242 100 246 100 246C100 246 88 242 82 230L76 202C72 178 74 164 78 162Z',
-  ],
-  legs: [
-    'M76 238L98 246L94 358C92 372 74 374 70 360L60 260C60 246 66 238 76 238Z',
-    'M124 238L102 246L106 358C108 372 126 374 130 360L140 260C140 246 134 238 124 238Z',
-    'M74 348L96 348L92 412C90 426 74 426 72 412Z',
-    'M104 348L128 348L128 412C126 426 110 426 108 412Z',
-  ],
+/** One continuous body. Left-side limbs are mirrored so front and back match. */
+const HEAD = 'M100 16C116 16 128 30 128 48C128 66 116 80 100 80C84 80 72 66 72 48C72 30 84 16 100 16Z';
+const NECK = 'M84 56C90 78 110 78 116 56L122 114C110 124 90 124 78 114Z';
+const TORSO = 'M42 126C34 102 56 82 80 78C92 76 108 76 120 78C144 82 166 102 158 126C174 140 180 158 168 174C158 186 144 192 132 198L126 224C122 242 114 254 100 258C86 254 78 242 74 224L68 198C56 192 42 186 32 174C20 158 26 140 42 126Z';
+const ARM = 'M46 118C26 132 16 160 18 190C20 214 22 222 20 230C16 252 18 268 30 276C40 284 54 280 56 268C58 256 58 236 58 216L62 186C66 162 70 142 72 128C74 116 58 108 46 118Z';
+const HAND = 'M26 262C20 274 22 292 34 298C46 304 58 294 56 280C54 268 42 256 32 258C28 258 26 260 26 262Z';
+const LEG = 'M68 236C54 248 48 278 50 316C52 354 54 386 52 416C50 438 52 454 62 462C76 472 96 466 94 448L96 424C98 394 100 362 100 332C100 298 102 270 106 252L102 238C92 232 78 228 68 236Z';
+
+type Piece = { d: string; mirror?: boolean };
+
+const DELT = 'M48 116C36 122 30 140 38 154C48 164 66 158 74 142C78 130 68 114 54 112C50 112 48 114 48 116Z';
+const PEC = 'M76 116C76 104 88 98 100 102L100 150C88 156 74 144 74 126C74 120 74 118 76 116Z';
+const ABS = 'M84 158H116C118 178 116 202 110 220C106 232 100 238 100 238C100 238 94 232 90 220C84 202 82 178 84 158Z';
+const UPPER_ARM = 'M32 148C26 166 24 190 30 208C38 218 52 212 54 198L58 162C54 148 44 138 32 148Z';
+const FOREARM = 'M28 214C22 234 22 256 30 270C36 278 50 272 52 258L56 224C50 212 38 208 28 214Z';
+const QUAD = 'M70 244L100 256L96 340C90 358 74 354 72 336L62 270C62 252 66 242 70 244Z';
+const CALF = 'M64 344L98 350L94 430C92 444 68 444 66 428Z';
+const TRAPS = 'M66 104C78 92 122 92 134 104L140 136C122 150 78 150 60 136Z';
+const LATS = 'M62 140L138 140C144 164 138 190 122 210L100 220L78 210C62 190 56 164 62 140Z';
+const LOWER_BACK = 'M82 212H118L112 242C106 252 94 252 88 242Z';
+const GLUTE = 'M76 230C72 242 78 262 92 268C98 270 100 262 100 250C100 236 94 224 86 222C80 222 76 224 76 230Z';
+const HAM = 'M70 264L98 276L94 340C88 356 74 352 72 334L62 286Z';
+
+const FRONT: Record<MuscleRegion, Piece[]> = {
+  shoulders: [{ d: DELT, mirror: true }],
+  chest: [{ d: PEC, mirror: true }],
+  core: [{ d: ABS }],
+  biceps: [{ d: UPPER_ARM, mirror: true }],
+  forearms: [{ d: FOREARM, mirror: true }],
+  legs: [{ d: QUAD, mirror: true }, { d: CALF, mirror: true }],
   triceps: [],
   back: [],
 };
 
-const BACK: Record<MuscleRegion, string[]> = {
-  shoulders: [
-    'M90 68C78 64 58 66 46 82C40 92 44 108 56 112L72 104C80 98 88 88 92 76Z',
-    'M110 68C122 64 142 66 154 82C160 92 156 108 144 112L128 104C120 98 112 88 108 76Z',
-  ],
-  back: [
-    'M74 76C74 68 86 62 100 62C114 62 126 68 126 76L134 108C124 122 100 128 100 128C100 128 76 122 66 108Z',
-    'M66 114L134 114C140 134 138 166 124 188L100 198L76 188C62 166 60 134 66 114Z',
-    'M80 192H120L116 232C110 244 90 244 84 232Z',
-  ],
-  triceps: [
-    'M48 108C36 116 30 136 32 160C34 172 48 174 54 164L62 132C60 116 56 106 48 108Z',
-    'M152 108C164 116 170 136 168 160C166 172 152 174 146 164L138 132C140 116 144 106 152 108Z',
-  ],
-  forearms: [
-    'M34 166C26 184 26 210 32 232C36 242 50 240 54 228L60 176C52 166 42 164 34 166Z',
-    'M166 166C174 184 174 210 168 232C164 242 150 240 146 228L140 176C148 166 158 164 166 166Z',
-  ],
-  legs: [
-    'M72 230C72 224 84 218 100 218C116 218 128 224 128 230C136 250 128 274 100 278C72 274 64 250 72 230Z',
-    'M74 272L98 278L94 360C90 374 72 372 70 358L64 290Z',
-    'M126 272L102 278L106 360C110 374 128 372 130 358L136 290Z',
-    'M74 348L96 348L92 412C90 426 74 426 72 412Z',
-    'M104 348L128 348L128 412C126 426 110 426 108 412Z',
-  ],
+const BACK: Record<MuscleRegion, Piece[]> = {
+  shoulders: [{ d: DELT, mirror: true }],
+  back: [{ d: TRAPS }, { d: LATS }, { d: LOWER_BACK }],
+  triceps: [{ d: UPPER_ARM, mirror: true }],
+  forearms: [{ d: FOREARM, mirror: true }],
+  legs: [{ d: GLUTE, mirror: true }, { d: HAM, mirror: true }, { d: CALF, mirror: true }],
   chest: [],
   biceps: [],
   core: [],
-};
-
-const DECOR = {
-  head: 'M100 14C114 14 124 26 124 40C124 54 114 64 100 64C86 64 76 54 76 40C76 26 86 14 100 14Z',
-  neck: 'M91 60H109L106 76H94Z',
-  handL: 'M32 232C24 246 32 262 48 256L56 230Z',
-  handR: 'M168 232C176 246 168 262 152 256L144 230Z',
-  footL: 'M66 420H98L104 440C104 450 62 450 64 440Z',
-  footR: 'M102 420H134L136 440C136 450 96 450 96 440Z',
 };
 
 function muscleFill(level: number): string {
@@ -85,23 +61,49 @@ function muscleFill(level: number): string {
   return `color-mix(in srgb, var(--color-accent) ${mix}%, var(--color-bg))`;
 }
 
+function Silhouette() {
+  const fill = 'color-mix(in srgb, var(--color-muted) 20%, var(--color-bg))';
+  const stroke = 'color-mix(in srgb, var(--color-fg) 16%, transparent)';
+  const common = { fill, stroke, strokeWidth: 1.5, strokeLinejoin: 'round' as const };
+  return (
+    <g aria-hidden="true">
+      <path d={TORSO} {...common} />
+      <path d={ARM} {...common} />
+      <path d={HAND} {...common} />
+      <path d={LEG} {...common} />
+      <g transform="translate(200 0) scale(-1 1)">
+        <path d={ARM} {...common} />
+        <path d={HAND} {...common} />
+        <path d={LEG} {...common} />
+      </g>
+      <path d={NECK} {...common} />
+      <path d={HEAD} {...common} />
+    </g>
+  );
+}
+
 function RegionShapes({
   region,
-  paths,
+  pieces,
   level,
   active,
   label,
   onSelect,
 }: {
   region: MuscleRegion;
-  paths: string[];
+  pieces: Piece[];
   level: number;
   active: MuscleRegion | null;
   label: string;
   onSelect: (region: MuscleRegion) => void;
 }) {
-  if (!paths.length) return null;
+  if (!pieces.length) return null;
   const hot = active === region;
+  const stroke = hot ? 'var(--color-accent)' : 'color-mix(in srgb, var(--color-bg) 72%, transparent)';
+  const copies = pieces.flatMap((piece, index) => {
+    const sides = piece.mirror ? [undefined, 'translate(200 0) scale(-1 1)'] : [undefined];
+    return sides.map((transform, side) => ({ key: `${index}-${side}`, d: piece.d, transform }));
+  });
   return (
     <g
       role="button"
@@ -117,13 +119,14 @@ function RegionShapes({
       }}
       className="cursor-pointer outline-none"
     >
-      {paths.map((d) => (
+      {copies.map((piece) => (
         <path
-          key={d}
-          d={d}
+          key={piece.key}
+          d={piece.d}
+          transform={piece.transform}
           fill={muscleFill(level)}
-          stroke={hot ? 'var(--color-accent)' : 'color-mix(in srgb, var(--color-bg) 55%, transparent)'}
-          strokeWidth={hot ? 2.25 : 1.4}
+          stroke={stroke}
+          strokeWidth={hot ? 2.2 : 1.15}
           strokeLinejoin="round"
         />
       ))}
@@ -140,24 +143,21 @@ function Figure({
   onSelect,
 }: {
   title: string;
-  parts: Record<MuscleRegion, string[]>;
+  parts: Record<MuscleRegion, Piece[]>;
   levels: Record<MuscleRegion, number>;
   active: MuscleRegion | null;
   labelFor: (region: MuscleRegion) => string;
   onSelect: (region: MuscleRegion) => void;
 }) {
-  const decor = 'color-mix(in srgb, var(--color-muted) 18%, var(--color-bg))';
   return (
     <figure className="min-w-0">
-      <svg viewBox="0 0 200 460" className="mx-auto h-64 w-auto max-w-full sm:h-72" role="img" aria-label={title}>
-        {[DECOR.head, DECOR.neck, DECOR.handL, DECOR.handR, DECOR.footL, DECOR.footR].map((d) => (
-          <path key={d} d={d} fill={decor} aria-hidden="true" />
-        ))}
+      <svg viewBox="0 0 200 488" className="mx-auto h-72 w-auto max-w-full sm:h-80" role="img" aria-label={title}>
+        <Silhouette />
         {MUSCLE_REGIONS.map((region) => (
           <RegionShapes
             key={region}
             region={region}
-            paths={parts[region]}
+            pieces={parts[region]}
             level={levels[region]}
             active={active}
             label={labelFor(region)}
