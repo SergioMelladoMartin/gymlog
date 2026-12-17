@@ -1,11 +1,12 @@
 /**
- * Generates PWA PNG icons (any, maskable, and opaque Apple touch icon)
- * from the master dumbbell geometry.
+ * Generates the favicon and PWA PNG icons (any, maskable, and opaque Apple touch icon)
+ * from the option-D mark: two circles and a short bar, rotated -45°.
  * Run: npm run generate-icons
  */
 import sharp from 'sharp';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { LOGO_BAR, LOGO_CIRCLES, LOGO_ROTATION } from '../src/components/logoMark';
 
 const root = join(import.meta.dirname, '..');
 const outDir = join(root, 'public/icons');
@@ -39,18 +40,19 @@ function buildIconSvg({
   </defs>
   <rect width="512" height="512" rx="${rx}" fill="url(#bg-glow)"/>
   ${borderRect}
-  <g transform="translate(256 256) rotate(-45) scale(${scale}) translate(-12 -12)" fill="url(#lime-grad)">
-    <rect x="7.6" y="10.65" width="8.8" height="2.7" rx="0.8"/>
-    <rect x="5.4" y="6.3" width="2.9" height="11.4" rx="1.25"/>
-    <rect x="15.7" y="6.3" width="2.9" height="11.4" rx="1.25"/>
-    <rect x="2.4" y="8.1" width="2.4" height="7.8" rx="1.1"/>
-    <rect x="19.2" y="8.1" width="2.4" height="7.8" rx="1.1"/>
-    <rect x="1.0" y="10.75" width="1.1" height="2.5" rx="0.55"/>
-    <rect x="21.9" y="10.75" width="1.1" height="2.5" rx="0.55"/>
+  <g transform="translate(256 256) scale(${scale}) translate(-12 -12)" fill="url(#lime-grad)">
+    <g transform="${LOGO_ROTATION}">
+      <circle cx="${LOGO_CIRCLES[0].cx}" cy="${LOGO_CIRCLES[0].cy}" r="${LOGO_CIRCLES[0].r}"/>
+      <rect x="${LOGO_BAR.x}" y="${LOGO_BAR.y}" width="${LOGO_BAR.width}" height="${LOGO_BAR.height}" rx="${LOGO_BAR.rx}"/>
+      <circle cx="${LOGO_CIRCLES[1].cx}" cy="${LOGO_CIRCLES[1].cy}" r="${LOGO_CIRCLES[1].r}"/>
+    </g>
   </g>
 </svg>`;
   return Buffer.from(svg, 'utf8');
 }
+
+writeFileSync(join(root, 'public/favicon.svg'), buildIconSvg({ rounded: true, scale: 16.2, border: true }).toString('utf8'));
+console.log('Wrote favicon.svg');
 
 // Standard icons ("purpose": "any") — rounded squircle with generous inner padding.
 const anySvg = buildIconSvg({ rounded: true, scale: 16.2, border: true });
@@ -63,7 +65,7 @@ for (const size of [192, 512]) {
 }
 
 // Maskable icon for Android adaptive icons — full-bleed opaque square with
-// dumbbell scaled comfortably inside the 80% W3C safe circle.
+// mark scaled comfortably inside the 80% W3C safe circle.
 const maskableSvg = buildIconSvg({ rounded: false, scale: 13.0, border: false });
 await sharp(maskableSvg, { density: 300 })
   .resize(512, 512)
