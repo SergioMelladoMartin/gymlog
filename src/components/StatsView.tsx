@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useDatabase } from '../hooks/useDatabase';
 import { useLocale } from '../hooks/useLocale';
 import { getDb } from '../lib/sqlite';
+import BodyMap from './BodyMap';
 import EmptyState from './EmptyState';
 import { ChartSkeleton, StatsSkeleton } from './Skeleton';
 
@@ -364,6 +365,8 @@ export default function StatsView() {
           })}
         </div>
       </div>
+
+      <BodyMap categories={perCat} />
 
       <div className="card mb-5 p-4">
         <div className="section-title mb-3">{t('stats.volumeByCategory')}</div>
