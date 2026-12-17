@@ -1,45 +1,51 @@
 // Offline-first service worker for gymlog.
 //
-// Strategy:
-//  - HTML pages: network-first, cached fallback (so we always get fresh
-//    shells when online, but the app still loads offline).
-//  - Static assets (_astro/*, fonts, icons): cache-first with background
-//    revalidation — the hashed filenames are immutable.
-//  - sqlite-wasm binary: cache-first (large, rarely changes).
-//  - Google APIs (drive, oauth, userinfo): never cached, always network.
+// The app is a set of static shells: every page is the same HTML for every
+// user, and the data lives in OPFS. So the whole build is precached and then
+// served cache-first — pages included. Opening the app or moving between
+// screens never waits on the network, which matters in a gym with one bar of
+// signal (a network-first page load there hangs until the request times out).
 //
-// The app itself already persists the user's .fitnotes in OPFS, so once
-// this SW has cached the shell, the whole thing works offline except the
-// Drive sync which is gated on network anyway.
+// `BUILD_ID` and `PRECACHE` are filled in at build time by the `sw-precache`
+// integration in astro.config.mjs. A new deploy changes this file, the browser
+// installs it in the background, and the next navigation gets the new build.
+// In `astro dev` both stay as below and the worker caches nothing at all.
+//
+// Google APIs (Drive, OAuth, userinfo) are never touched: always network.
 
-const CACHE_VERSION = 'gymlog-v15';
-const SHELL_CACHE = `${CACHE_VERSION}-shell`;
-const ASSET_CACHE = `${CACHE_VERSION}-assets`;
+const BUILD_ID = '__BUILD_ID__';
+const PRECACHE = /*__PRECACHE__*/ [];
 
-const SHELL_URLS = [
-  '/',
-  '/login',
-  '/calendar',
-  '/diary',
-  '/exercises',
-  '/stats',
-  '/day',
-  '/exercise',
-  '/settings',
-  '/profile',
-  '/manifest.webmanifest',
-  '/favicon.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-512.png',
-  '/icons/apple-touch-icon.png',
-];
+const IS_DEV = BUILD_ID.startsWith('__');
+const CACHE = `gymlog-${BUILD_ID}`;
+
+/** A response that followed a redirect can't answer a navigation request;
+ *  rebuild it as a plain one. */
+async function clean(res) {
+  if (!res.redirected) return res;
+  return new Response(await res.blob(), {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
+}
 
 self.addEventListener('install', (event) => {
+  if (IS_DEV) { self.skipWaiting(); return; }
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) =>
-      // Don't fail the whole install if one asset 404s.
-      Promise.allSettled(SHELL_URLS.map((u) => cache.add(u))),
+    caches.open(CACHE).then((cache) =>
+      // One missing file must not fail the install: it's fetched on demand.
+      Promise.allSettled(PRECACHE.map(async (url) => {
+        // Hashed files are identical across builds: reuse the copy the
+        // previous version already downloaded instead of fetching it again,
+        // so an update only costs the files that actually changed.
+        if (url.startsWith('/_astro/')) {
+          const kept = await caches.match(url);
+          if (kept) { await cache.put(url, kept); return; }
+        }
+        const res = await fetch(url, { cache: 'reload' });
+        if (res.ok) await cache.put(url, await clean(res));
+      })),
     ).then(() => self.skipWaiting()),
   );
 });
@@ -47,87 +53,53 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((k) => !k.startsWith(CACHE_VERSION))
-          .map((k) => caches.delete(k)),
-      ),
+      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))),
     ).then(() => self.clients.claim()),
   );
 });
 
+/** Files whose content never changes under the same URL for one build. */
 function isStaticAsset(url) {
   return (
     url.pathname.startsWith('/_astro/') ||
-    url.pathname.endsWith('.wasm') ||
-    url.pathname.endsWith('.woff2') ||
-    url.pathname.endsWith('.woff') ||
-    url.pathname.endsWith('.ttf') ||
-    url.pathname.endsWith('.svg') ||
-    url.pathname.endsWith('.png')
+    /\.(wasm|woff2?|ttf|svg|png|webmanifest)$/.test(url.pathname)
   );
 }
 
-function isGoogleApi(url) {
-  return (
-    url.hostname.endsWith('googleapis.com') ||
-    url.hostname.endsWith('google.com') ||
-    url.hostname === 'accounts.google.com'
-  );
+/** Cache key of a page: no query, no trailing slash ("/day?d=…" → "/day"). */
+function pageKey(url) {
+  return url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : '/';
 }
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET' || IS_DEV) return;
 
   const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // Google APIs, GIS script
 
-  // Never cache Google OAuth / Drive API calls.
-  if (isGoogleApi(url)) return;
-
-  // Cache-first for immutable static assets.
-  if (url.origin === self.location.origin && isStaticAsset(url)) {
-    event.respondWith(
-      caches.open(ASSET_CACHE).then(async (cache) => {
-        const hit = await cache.match(req);
-        if (hit) return hit;
-        try {
-          const res = await fetch(req);
-          if (res.ok) cache.put(req, res.clone());
-          return res;
-        } catch {
-          return hit ?? Response.error();
-        }
-      }),
-    );
+  if (isStaticAsset(url)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const hit = await cache.match(url.pathname);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) cache.put(url.pathname, res.clone());
+      return res;
+    })());
     return;
   }
 
-  // Same-origin HTML / navigation: network-first.
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      (async () => {
-        try {
-          const res = await fetch(req);
-          if (res.ok && req.mode === 'navigate') {
-            const cache = await caches.open(SHELL_CACHE);
-            cache.put(req, res.clone());
-          }
-          return res;
-        } catch {
-          const cache = await caches.open(SHELL_CACHE);
-          const hit = await cache.match(req);
-          if (hit) return hit;
-          // Deep link with query params (e.g. /exercise?id=123) whose exact
-          // URL wasn't cached → fall back to the precached BASE route so the
-          // right page shell loads offline (the view reads the id from the URL
-          // at runtime), instead of dumping the user on the home shell.
-          const base = await cache.match(url.pathname);
-          if (base) return base;
-          const shell = await cache.match('/');
-          return shell ?? Response.error();
-        }
-      })(),
-    );
-  }
+  // Pages: the precached shell, whatever the query string. Network only for
+  // a route this build doesn't know (then fall back to the home shell).
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(pageKey(url));
+    if (hit) return hit;
+    try {
+      return await fetch(req);
+    } catch {
+      return (await cache.match('/')) ?? Response.error();
+    }
+  })());
 });

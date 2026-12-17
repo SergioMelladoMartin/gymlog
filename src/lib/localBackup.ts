@@ -6,7 +6,8 @@ const DB_NAME = 'gymlog-local-backup';
 const STORE = 'files';
 const KEY = 'fitnotes';
 
-type BackupRow = { bytes: Uint8Array; hash: string; at: number };
+// `hash` was written by older versions and never read.
+type BackupRow = { bytes: Uint8Array; at: number; hash?: string };
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -37,20 +38,12 @@ function idbPut(db: IDBDatabase, key: string, value: BackupRow): Promise<void> {
   });
 }
 
-export async function hashBytes(bytes: Uint8Array): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
 /** Mirror bytes to IndexedDB (fire-and-forget safe). */
 export async function backupWrite(bytes: Uint8Array): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   try {
     const db = await openDb();
-    const hash = await hashBytes(bytes);
-    await idbPut(db, KEY, { bytes, hash, at: Date.now() });
+    await idbPut(db, KEY, { bytes, at: Date.now() });
     db.close();
   } catch (e) {
     console.warn('[backup] write failed', e);
@@ -105,7 +98,7 @@ export async function conflictWrite(bytes: Uint8Array): Promise<string> {
   const id = `${CONFLICT_PREFIX}${at}-${Math.random().toString(36).slice(2, 8)}`;
   const db = await openDb();
   try {
-    await idbPut(db, id, { bytes, hash: await hashBytes(bytes), at });
+    await idbPut(db, id, { bytes, at });
   } finally {
     db.close();
   }

@@ -2,6 +2,8 @@
  *  "Pierna" stays one block: quads, hamstrings, glutes and calves share it.
  *  Cardio is reported beside the figure, never painted on it. */
 
+import { foldText } from './text';
+
 export type MuscleRegion =
   | 'chest'
   | 'back'
@@ -57,11 +59,13 @@ export interface RegionStat {
 }
 
 export function normalizeCategoryName(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
+  return foldText(name);
+}
+
+/** Cardio groups log time + distance instead of weight × reps. Matched on the
+ *  folded name, so "cardio", "CARDIO" or "Cárdio" all count. */
+export function isCardioCategory(name: string | null | undefined): boolean {
+  return !!name && CARDIO.includes(foldText(name));
 }
 
 export function regionForCategory(name: string): MuscleRegion | 'cardio' | null {

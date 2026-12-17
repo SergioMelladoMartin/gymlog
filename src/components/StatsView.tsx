@@ -108,10 +108,10 @@ export default function StatsView() {
 
     let pred = ''; let args: any[] = [];
     switch (range) {
-      case '7d':   pred = "DATECOL >= date('now', '-7 days')"; break;
-      case '30d':  pred = "DATECOL >= date('now', '-30 days')"; break;
-      case '90d':  pred = "DATECOL >= date('now', '-90 days')"; break;
-      case '365d': pred = "DATECOL >= date('now', '-365 days')"; break;
+      case '7d':   pred = "DATECOL >= date('now', 'localtime', '-7 days')"; break;
+      case '30d':  pred = "DATECOL >= date('now', 'localtime', '-30 days')"; break;
+      case '90d':  pred = "DATECOL >= date('now', 'localtime', '-90 days')"; break;
+      case '365d': pred = "DATECOL >= date('now', 'localtime', '-365 days')"; break;
       case 'year':
         pred = 'DATECOL >= ? AND DATECOL <= ?';
         args = [`${year}-01-01`, `${year}-12-31`];

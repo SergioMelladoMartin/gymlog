@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { signOut } from '../lib/auth';
 import {
-  discardConflictCopy, exportBytes, flushNow, getConflictCopies, getSyncInfo, importBytes, resetLocal, restoreConflictCopy, wipeAll,
+  discardConflictCopy, exportBytes, flushNow, getConflictCopies, getSyncInfo, importBytes, resetLocal, restoreConflictCopy,
+  mergeConflictCopy, wipeAll,
 } from '../lib/sqlite';
 import { useT } from '../hooks/useT';
 import type { ConflictCopy } from '../lib/localBackup';
@@ -127,6 +128,19 @@ export default function SettingsView() {
       a.remove();
       URL.revokeObjectURL(url);
     }, 0);
+  }
+
+  async function handleMergeConflict(id: string) {
+    if (!confirm(t('settings.conflictMergeConfirm'))) return;
+    setRestoring(true);
+    try {
+      const r = await mergeConflictCopy(id);
+      if (r) alert(t('settings.conflictMerged', { sets: r.sets, exercises: r.exercises }));
+    } catch (e: any) {
+      alert(e?.message ?? String(e));
+    } finally {
+      setRestoring(false);
+    }
   }
 
   async function handleRestoreConflict(id: string) {
@@ -316,9 +330,17 @@ export default function SettingsView() {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => { void handleRestoreConflict(c.id); }}
+                    onClick={() => { void handleMergeConflict(c.id); }}
                     disabled={restoring}
                     className="btn-accent col-span-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition disabled:opacity-40"
+                  >
+                    {t('settings.conflictMerge')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { void handleRestoreConflict(c.id); }}
+                    disabled={restoring}
+                    className="col-span-2 rounded-lg border border-border bg-elevated/60 px-3 py-2.5 text-sm font-medium transition hover:bg-elevated disabled:opacity-40"
                   >
                     {t('settings.conflictRestore')}
                   </button>
