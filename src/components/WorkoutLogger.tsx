@@ -15,6 +15,8 @@ import {
 import { useLocale } from '../hooks/useLocale';
 import { useT } from '../hooks/useT';
 import { hapticLight, hapticDelete, hapticPr, hapticMedium } from '../lib/haptics';
+import { isCardioCategory } from '../lib/muscleMap';
+import { foldText } from '../lib/text';
 import EmptyState from './EmptyState';
 
 // Runtime set shape used by the logger — extended query type with PR flags
@@ -71,7 +73,7 @@ export default function WorkoutLogger({ date, exercises: initialExercises, categ
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const isCardioExercise = (exerciseId: number) => {
     const ex = exercises.find((e) => e.id === exerciseId);
-    return !!ex && categoryById.get(ex.category_id)?.name === 'Cardio';
+    return !!ex && isCardioCategory(categoryById.get(ex.category_id)?.name);
   };
 
   const grouped = useMemo(() => {
@@ -505,7 +507,7 @@ function QuickAdd({
         onMouseDown={(e) => e.preventDefault()}
         className="btn-accent grid h-[52px] w-[52px] shrink-0 place-items-center rounded-xl active:scale-95 disabled:opacity-40"
         disabled={!draft.weight || !draft.reps}
-        aria-label={justAdded ? 'Añadido' : 'Añadir set'}
+        aria-label={justAdded ? tLocal('workout.added') : tLocal('workout.addSet')}
       >
         {justAdded ? (
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -618,7 +620,7 @@ function ExercisePicker({
     };
   }, [onClose, creatorOpen, stepCategory, query]);
 
-  const q = query.trim().toLowerCase();
+  const q = foldText(query);
   const isSearching = q.length > 0;
 
   const countByCat = useMemo(() => {
@@ -644,7 +646,7 @@ function ExercisePicker({
   const visibleExercises = useMemo(() => {
     let list = exercises;
     if (stepCategory !== null) list = list.filter((e) => e.category_id === stepCategory);
-    if (isSearching) list = list.filter((e) => e.name.toLowerCase().includes(q));
+    if (isSearching) list = list.filter((e) => foldText(e.name).includes(q));
     return [...list].sort((a, b) => {
       if (stepCategory !== null) return a.name.localeCompare(b.name);
       if (a.last_used && b.last_used) return a.last_used < b.last_used ? 1 : -1;
@@ -743,7 +745,7 @@ function ExercisePicker({
                     <div className="flex min-w-0 flex-col">
                       <span className="truncate font-semibold">{c.name}</span>
                       <span className="mt-0.5 text-[11px] text-muted">
-                        {n} ejerc{last ? ` · ${relativeDate(last)}` : ''}
+                        {t('exercises.countShort', { n })}{last ? ` · ${relativeDate(last, t)}` : ''}
                       </span>
                     </div>
                     <svg className="shrink-0 text-muted transition group-hover:text-fg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
@@ -767,7 +769,7 @@ function ExercisePicker({
                       <span className="truncate text-[10px] uppercase tracking-wider text-muted">{e.category_name}</span>
                     ) : null}
                   </span>
-                  {e.last_used && <span className="shrink-0 text-xs text-muted">{relativeDate(e.last_used)}</span>}
+                  {e.last_used && <span className="shrink-0 text-xs text-muted">{relativeDate(e.last_used, t)}</span>}
                 </button>
               </li>
             ))}
@@ -783,7 +785,7 @@ function ExercisePicker({
                   onClick={() => setCreatorOpen(true)}
                   className="btn-accent rounded-full px-4 py-2 text-xs"
                 >
-                  + Crear {isSearching && query.trim() ? `"${query.trim()}"` : 'nuevo ejercicio'}
+                  + {isSearching && query.trim() ? t('exercises.createNamed', { name: query.trim() }) : t('exercises.createNew')}
                 </button>
               </li>
             )}
@@ -793,7 +795,7 @@ function ExercisePicker({
         {!creatorOpen && !showGroupsIndex && (
           <div className="mt-2 flex shrink-0 items-center justify-between">
             <span className="text-[11px] text-muted">
-              {visibleExercises.length} resultado{visibleExercises.length === 1 ? '' : 's'}
+              {t(visibleExercises.length === 1 ? 'exercises.resultOne' : 'exercises.resultMany', { n: visibleExercises.length })}
             </span>
             <button
               type="button"
@@ -801,7 +803,7 @@ function ExercisePicker({
               className="inline-flex items-center gap-1.5 rounded-full border border-border bg-elevated/60 px-3 py-1.5 text-xs font-medium text-fg transition hover:border-strong hover:bg-elevated"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
-              Crear ejercicio
+              {t('exercises.createNew')}
             </button>
           </div>
         )}
@@ -1124,7 +1126,7 @@ function QuickAddCardio({
         onMouseDown={(e) => e.preventDefault()}
         className="btn-accent grid h-[52px] w-[52px] shrink-0 place-items-center rounded-xl active:scale-95 disabled:opacity-40"
         disabled={!duration.trim()}
-        aria-label={justAdded ? 'Añadido' : 'Añadir serie'}
+        aria-label={justAdded ? tLocal('workout.added') : tLocal('workout.addSet')}
       >
         {justAdded ? (
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -1281,14 +1283,14 @@ function formatDistance(meters: number): string {
   return `${Math.round(meters)} m`;
 }
 
-function relativeDate(iso: string) {
+function relativeDate(iso: string, t: (key: string, vars?: Record<string, string | number>) => string) {
   // Compare local calendar days ('YYYY-MM-DD' alone parses as UTC midnight).
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const diffDays = Math.round((today.getTime() - new Date(iso.slice(0, 10) + 'T00:00:00').getTime()) / 86_400_000);
-  if (diffDays === 0) return 'hoy';
-  if (diffDays === 1) return 'ayer';
-  if (diffDays < 7) return `hace ${diffDays}d`;
-  if (diffDays < 30) return `hace ${Math.floor(diffDays / 7)}sem`;
-  if (diffDays < 365) return `hace ${Math.floor(diffDays / 30)}m`;
-  return `hace ${Math.floor(diffDays / 365)}a`;
+  if (diffDays <= 0) return t('rel.today');
+  if (diffDays === 1) return t('rel.yesterday');
+  if (diffDays < 7) return t('rel.days', { n: diffDays });
+  if (diffDays < 30) return t('rel.weeks', { n: Math.floor(diffDays / 7) });
+  if (diffDays < 365) return t('rel.months', { n: Math.floor(diffDays / 30) });
+  return t('rel.years', { n: Math.floor(diffDays / 365) });
 }

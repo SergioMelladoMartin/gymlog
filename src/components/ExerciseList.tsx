@@ -1,3 +1,4 @@
+import { foldText } from '../lib/text';
 import { useMemo, useState } from 'react';
 import type { Category } from '../lib/types';
 import type { ExerciseExtra as Exercise } from '../lib/queries';
@@ -17,10 +18,10 @@ export default function ExerciseList({ exercises, categories, initialCategory = 
   const [catFilter, setCatFilter] = useState<number | null>(initialCategory);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = foldText(query);
     return exercises.filter((e) => {
       if (catFilter != null && e.category_id !== catFilter) return false;
-      if (q && !e.name.toLowerCase().includes(q)) return false;
+      if (q && !foldText(e.name).includes(q)) return false;
       return true;
     });
   }, [exercises, query, catFilter]);

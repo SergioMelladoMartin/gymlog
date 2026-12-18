@@ -32,7 +32,7 @@ declare global {
             scope: string;
             callback: (r: TokenResponse & { error?: string }) => void;
             error_callback?: (e: { type: string; message?: string }) => void;
-          }): { requestAccessToken: (opts?: { prompt?: string }) => void };
+          }): { requestAccessToken: (opts?: { prompt?: string; hint?: string }) => void };
           revoke(token: string, done?: () => void): void;
         };
       };
@@ -299,8 +299,20 @@ export async function getAccessToken(interactive = false): Promise<string> {
       },
       error_callback: (e) => reject(new Error(e.message ?? e.type)),
     });
-    client.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+    // The hint pins the request to the linked account, so a browser signed
+    // in to several Google accounts can still answer without a chooser.
+    const email = getCurrentUser()?.email;
+    client.requestAccessToken({
+      prompt: interactive ? 'consent' : '',
+      ...(email && email !== 'unknown' ? { hint: email } : {}),
+    });
   });
+
+  // The interactive flow has a person in it: picking an account and reading
+  // the consent screen easily takes longer than any sane timeout, and a
+  // timeout there reported a failed sign-in that then silently succeeded.
+  // Closing or blocking the popup already rejects through error_callback.
+  if (interactive) return tokenPromise;
 
   return Promise.race([
     tokenPromise,

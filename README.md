@@ -2,13 +2,13 @@
 
 Un tracker de gimnasio minimalista, **sin backend**. La "base de datos" es
 literalmente un archivo SQLite de [FitNotes](https://www.fitnotesapp.com/)
-(`gymlog.fitnotes`) que corre en el navegador con `sqlite-wasm` + OPFS y se
-sincroniza a la carpeta oculta `appData` de tu Google Drive. Es una PWA
+(`gymlog.fitnotes`) que corre en el navegador con `sqlite-wasm` (en memoria,
+con copia en OPFS) y se sincroniza a la carpeta oculta `appData` de tu Google Drive. Es una PWA
 instalable y funciona offline.
 
 ```
-[Google Drive appData]  ←→  [OPFS]  ←→  [sqlite-wasm en un Web Worker]
-        sync blob          copia local        consultas en vivo
+[Google Drive appData]  ←→  [OPFS]  ←→  [sqlite-wasm en memoria]
+        sync blob          copia local      consultas síncronas
 ```
 
 No hay servidor, ni cookies, ni datos en ningún sitio salvo tu propio Drive.
@@ -38,7 +38,8 @@ que loguearse (en producción ese seed nunca se usa).
 | `npm run dev`         | Servidor de desarrollo                          |
 | `npm run build`       | Build estático a `./dist/`                      |
 | `npm run preview`     | Previsualiza el build                           |
-| `npm run export-json` | Exporta el seed `.fitnotes` a JSON (script)     |
+| `npm run typecheck`   | Comprueba tipos (`tsc --noEmit`)                |
+| `npm test`            | Tests (récords, racha, fusión de copias)        |
 
 ## Variables de entorno
 
@@ -66,10 +67,15 @@ vaya a usar la app (o publicarla) mientras esté en modo testing.
   la app). Si una subida llega a Drive pero se pierde la respuesta, el MD5
   la reconoce como propia. Si otro dispositivo subió cambios mientras este
   tenía series sin subir, gana la copia de Drive y la local se aparta en
-  *Ajustes* para restaurarla o descargarla.
+  *Ajustes*, donde se puede fusionar (añade lo que falta, sin borrar nada),
+  usar en su lugar, o descargar.
 
 ## PWA / offline
 
-`public/sw.js` cachea la shell de la app y los assets; los datos viven en OPFS,
-así que la app funciona sin conexión salvo la sincronización con Drive (que
-requiere red). Instálala desde *Ajustes → Instalar* o el menú del navegador.
+`public/sw.js` precachea el build entero (páginas, JS, CSS y el `.wasm`) y lo
+sirve desde caché, así que abrir la app o cambiar de pantalla nunca espera a la
+red. La lista de archivos y el identificador de versión los rellena en el build
+la integración `sw-precache` de `astro.config.mjs`: cada despliegue cambia
+`sw.js` y el navegador se actualiza solo, descargando únicamente lo que cambió.
+Los datos viven en OPFS, así que todo funciona sin conexión salvo la
+sincronización con Drive. Instálala desde *Ajustes → Instalar* o el menú del navegador.

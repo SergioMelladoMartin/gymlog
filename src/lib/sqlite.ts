@@ -4,7 +4,8 @@
 //     ↓↑
 //   [OPFS]   — working copy, persists across sessions
 //     ↓↑
-//   [WASM]   — @sqlite.org/sqlite-wasm running in a web worker
+//   [WASM]   — @sqlite.org/sqlite-wasm, in memory on the main thread
+//              (queries are synchronous; the file is a few hundred KB)
 //
 // The database is the literal FitNotes `.fitnotes` SQLite file, untouched.
 // We can round-trip it to the user's phone and back.
@@ -20,12 +21,14 @@ import {
 import { ensureDriveAccess, hasAccount, hasValidToken, renewAccess } from './auth';
 import {
   backupDelete, backupRead, backupWrite, conflictCount, conflictDelete, conflictDeleteAll, conflictList, conflictWrite,
-  hashBytes, type ConflictCopy,
+  type ConflictCopy,
 } from './localBackup';
 import { md5Hex } from './md5';
+import { mergeDatabases, mergedAnything, type MergeResult } from './merge';
 
 const OPFS_NAME = '/gymlog.fitnotes';
 const LS_REMOTE_META = 'gymlog-drive-meta';
+// Written by older versions; only ever removed now.
 const LS_LOCAL_HASH = 'gymlog-local-hash';
 
 type RemoteMeta = { modifiedTime: string; size: number };
@@ -43,17 +46,11 @@ function writeStoredMeta(meta: RemoteMeta | null) {
   } catch {}
 }
 
-async function writeLocalHash(bytes: Uint8Array): Promise<void> {
-  try {
-    localStorage.setItem(LS_LOCAL_HASH, await hashBytes(bytes));
-  } catch {}
-}
-
-/** Persist bytes to OPFS + IndexedDB mirror + content hash. */
+/** Persist bytes to OPFS + the IndexedDB mirror. This runs after every edit,
+ *  so it does no hashing: nothing ever read the SHA-256 it used to store. */
 async function persistLocalBytes(bytes: Uint8Array): Promise<void> {
   await opfsWrite(bytes);
   await backupWrite(bytes); // never throws; awaited so wipe/sign-out can wait for it
-  await writeLocalHash(bytes);
 }
 
 /** True when Drive's copy differs from what we last synced locally. */
@@ -142,8 +139,10 @@ export function onStatusChange(fn: (s: DbStatus) => void): () => void {
 
 async function initSqlite(): Promise<Sqlite3Static> {
   if (sqlite3) return sqlite3;
-  sqlite3 = await sqlite3InitModule({
-    // Silence the noisy load logs.
+  // The published typings declare no parameters, but the Emscripten module
+  // accepts print hooks; without them every load logs to the console.
+  const init = sqlite3InitModule as unknown as (opts: Record<string, unknown>) => Promise<Sqlite3Static>;
+  sqlite3 = await init({
     print: () => {},
     printErr: (...args: any[]) => console.error('[sqlite]', ...args),
   });
@@ -576,8 +575,6 @@ export async function loadDatabase(options: { seedUrl?: string } = {}): Promise<
         await persistLocalBytes(bytes);
       }
     }
-
-    if (bytes) void writeLocalHash(bytes);
 
     if (!bytes) {
       // We have no local copy. Creating a fresh empty DB and pushing it is
@@ -1114,6 +1111,41 @@ export async function restoreConflictCopy(id: string): Promise<void> {
   if (!copy) return;
   await importBytes(copy.bytes);
   await discardConflictCopy(id);
+}
+
+/** Add what a parked copy has and the current DB lacks (see merge.ts), then
+ *  drop the copy. The merged result syncs like any other edit. */
+export async function mergeConflictCopy(id: string): Promise<MergeResult | null> {
+  const copy = (await conflictList()).find((c) => c.id === id);
+  if (!copy) return null;
+  // Settings doesn't open the database on its own.
+  if (!db) await loadDatabase(lastLoadOptions);
+  if (!db) throw new Error('No se pudo abrir la base de datos para fusionar la copia.');
+  const source = openFromBytes(copy.bytes);
+  let result: MergeResult;
+  try {
+    migrateSchema(source); // the copy may predate a schema top-up
+    result = mergeDatabases(db, source);
+  } finally {
+    source.close();
+  }
+  if (mergedAnything(result)) {
+    markDirty();
+    await persistNow(); // on disk before the copy that held these edits goes
+    window.dispatchEvent(new CustomEvent('gymlog:db-swapped'));
+  }
+  await discardConflictCopy(id);
+  return result;
+}
+
+/** Test seam: a fresh in-memory database with the default catalogue, no
+ *  OPFS/Drive involved. Returns the sqlite3 API for building fixtures. */
+export async function initMemoryDatabaseForTests(): Promise<Sqlite3Static> {
+  const s = await initSqlite();
+  if (db) db.close();
+  db = createEmptyDatabase();
+  migrateSchema(db);
+  return s;
 }
 
 if (typeof window !== 'undefined') {

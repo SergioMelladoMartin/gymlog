@@ -519,33 +519,21 @@ export function duplicateSet(setId: number): number {
  *  breaks the streak. The current week counts even if empty, as long as
  *  the previous weeks were trained — encourages "keep the streak alive". */
 export function getWeeklyStreak(): number {
-  const rowsWk = rows<{ date: string }>(
-    'SELECT DISTINCT date FROM training_log ORDER BY date DESC',
-  );
-  if (rowsWk.length === 0) return 0;
-  const weekKeys = new Set<string>();
-  for (const r of rowsWk) weekKeys.add(mondayKey(r.date));
+  const dates = rows<{ date: string }>('SELECT DISTINCT date FROM training_log').map((r) => r.date);
+  return weeklyStreak(dates, todayISO());
+}
 
+/** The streak rule itself, over plain dates, so it can be tested without a DB. */
+export function weeklyStreak(dates: string[], today: string): number {
+  if (dates.length === 0) return 0;
+  const weekKeys = new Set(dates.map(mondayKey));
+  let cursor = mondayKey(today);
+  // The current week may still be empty without breaking the streak.
+  if (!weekKeys.has(cursor)) cursor = shiftMondayKey(cursor, -7);
   let streak = 0;
-  let cursor = mondayKey(todayISO());
-  // Allow the current week to count even without a session yet.
-  const firstWeekKey = cursor;
-  let allowEmptyThisWeek = !weekKeys.has(cursor);
-  while (true) {
-    const trained = weekKeys.has(cursor);
-    if (trained) {
-      streak++;
-      cursor = shiftMondayKey(cursor, -7);
-      allowEmptyThisWeek = false;
-      continue;
-    }
-    if (allowEmptyThisWeek && cursor === firstWeekKey) {
-      // Skip the current week without resetting; fall through to the prior.
-      cursor = shiftMondayKey(cursor, -7);
-      allowEmptyThisWeek = false;
-      continue;
-    }
-    break;
+  while (weekKeys.has(cursor)) {
+    streak++;
+    cursor = shiftMondayKey(cursor, -7);
   }
   return streak;
 }
